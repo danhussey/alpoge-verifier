@@ -1,0 +1,34 @@
+# Python / uv / virtualenvs
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+
+# Secrets & local env
+.env
+.env.*
+!.env.example
+
+# Lean build artifacts
+*.olean
+*.ilean
+*.c
+.lake/
+
+# Uncompressed ephemeral run workspaces & raw ledgers
+# (Promote final outputs to results/ and compressed traces to traces/*.tar.gz
+# via `alpoge-verify archive`.)
+runs_workflow/
+runs_lean4/
+runs_lean4_on_device/
+litert_metal_cache/
+antigravity_data/
+
+# OS noise
+.DS_Store

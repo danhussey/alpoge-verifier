@@ -1,0 +1,51 @@
+{
+  "archive_name": "musta-force-2026-12-14",
+  "primary_run_id": "musta-force-certified-01",
+  "included_trace_runs": [
+    "musta-force-certified-01",
+    "musta-force-live-01",
+    "musta-force-live-02"
+  ],
+  "files": [
+    {
+      "path": "HANDOVER_DOSSIER.md",
+      "sha256": "576c8d5c918f6180a4b5b4af8e873dc97701e42f2b6f4d44e9f4a09f58d17ff6",
+      "bytes": "15155"
+    },
+    {
+      "path": "HANDOVER_DOSSIER.json",
+      "sha256": "556ff4c2f8f2840d8b38c5df8838c5021ec18b27da2e91c0ba824114afdf3795",
+      "bytes": "33884"
+    },
+    {
+      "path": "certified_proofs/E1_MUSTA_FORCE_CLOSED_FORM/proof.lean",
+      "sha256": "cad0063bbe425398f04e7480fe9d660beed4b547761756edc8d5bc26f3dfe03a",
+      "bytes": "30242"
+    },
+    {
+      "path": "certified_proofs/E2_SIDEWAYS_DUAL_AND_GPI_MAIN/proof.lean",
+      "sha256": "8543aa40c18a76cfe4870f7b4eb1697e580ae08a99d3c9b3ee70763323a58dba",
+      "bytes": "37116"
+    },
+    {
+      "path": "certified_proofs/E3_COUNTEREXAMPLE_AND_ALPHA1_STABILITY/proof.lean",
+      "sha256": "62f8bd9a8b4cf0062a4d0a4f21949534f109b7e167680a2744f3467b5fea08b7",
+      "bytes": "25591"
+    },
+    {
+      "path": "blank_slate_repro/E1_MUSTA_FORCE_CLOSED_FORM/repro.lean",
+      "sha256": "c966a66e20c74bff7d9c29464180276f077636ffcb0a7f6b789ded85c600ed05",
+      "bytes": "3966"
+    },
+    {
+      "path": "blank_slate_repro/E2_SIDEWAYS_DUAL_AND_GPI_MAIN/repro.lean",
+      "sha256": "c879ad02db40cb160efcd9ef644b9531379c70a37d5bd16b68cf979f4a524934",
+      "bytes": "22881"
+    },
+    {
+      "path": "blank_slate_repro/E3_COUNTEREXAMPLE_AND_ALPHA1_STABILITY/repro.lean",
+      "sha256": "5698c865af2f7fdb2d17c48503daf1e939a1eec6c2e52d5b20876712674c6bab",
+      "bytes": "6099"
+    }
+  ]
+}
