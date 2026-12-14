@@ -11,6 +11,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from .benchmark import (
+    BenchmarkStore,
+    default_lean4_calibration_ladder,
+    seed_memory_bank_from_ladder,
+)
 from .contracts import (
     blank_slater_system_instructions,
     blind_reviewer_system_instructions,
@@ -20,6 +25,7 @@ from .contracts import (
     explorer_system_instructions,
 )
 from .ledger import ClaimLedger
+from .memory_bank import CertifiedMemoryBank
 from .plugins.formal_math import FormalMathPlugin, Lean4Oracle
 from .saturation import SaturationMonitor, compile_handover_dossier
 from .schemas import (
@@ -34,6 +40,7 @@ from .schemas import (
     PriorArtDossier,
     SaturationSnapshot,
 )
+from .telemetry import BenchmarkAnalyzer, TrialRecord, classify_failure_regime
 
 
 def _load_payload() -> dict[str, Any]:
@@ -261,6 +268,105 @@ async def _dispatch(cmd: str, payload: dict[str, Any]) -> Any:
             "md_path": str(md_path),
             "json_path": str(json_path),
             "markdown_report": dossier.markdown_report,
+        }
+
+    if cmd == "ladder_tasks":
+        min_tier = int(payload.get("min_tier", 1))
+        tasks = [t for t in default_lean4_calibration_ladder() if t.tier >= min_tier]
+        return {
+            "tasks": [
+                {
+                    "task_id": t.task_id,
+                    "tier": t.tier,
+                    "title": t.title,
+                    "goal": t.goal,
+                    "locked_spec": t.locked_spec,
+                    "controls": [c.model_dump(mode="json") for c in t.controls],
+                    "tags": t.tags,
+                }
+                for t in tasks
+            ]
+        }
+
+    if cmd == "seed_memory_bank":
+        bank = CertifiedMemoryBank(Path(payload["bank_db"]))
+        admitted = await seed_memory_bank_from_ladder(
+            bank,
+            default_lean4_calibration_ladder(),
+            work_dir=Path(payload["seed_work_dir"]),
+            require_lean_verification=bool(payload.get("require_lean_verification", True)),
+        )
+        return {"admitted": admitted, "counts": bank.count()}
+
+    if cmd == "retrieve_memory":
+        bank = CertifiedMemoryBank(Path(payload["bank_db"]))
+        dossier = bank.retrieve_prior_art(
+            goal=payload["goal"],
+            domain=payload.get("domain", "formal_math_cs"),
+            tags=payload.get("tags", []),
+            max_entries=int(payload.get("max_entries", 4)),
+        )
+        return dossier.model_dump(mode="json")
+
+    if cmd == "record_trial":
+        store = BenchmarkStore(Path(payload["bench_db"]))
+        regime = classify_failure_regime(
+            certified=bool(payload["certified"]),
+            oracle_passed=payload.get("oracle_passed"),
+            controls_separated=payload.get("controls_separated"),
+            spec_integrity_ok=payload.get("spec_integrity_ok"),
+            forbidden_constructs=payload.get("forbidden_constructs"),
+            critic_fatal_count=int(payload.get("critic_fatal_count", 0)),
+            blank_slate_passed=payload.get("blank_slate_passed"),
+            stop_reasons=payload.get("stop_reasons"),
+            explorer_statuses=payload.get("explorer_statuses"),
+        )
+        trial = TrialRecord(
+            task_id=payload["task_id"],
+            tier=int(payload["tier"]),
+            repeat_idx=int(payload["repeat_idx"]),
+            model_tier=payload["model_tier"],
+            harness_name=payload["harness_name"],
+            memory_mode=payload.get("memory_mode", "cold"),
+            certified=bool(payload["certified"]),
+            regime=regime,
+            total_tokens=int(payload.get("total_tokens", 0)),
+            worker_calls=int(payload.get("worker_calls", 0)),
+            wall_seconds=float(payload.get("wall_seconds", 0.0)),
+            oracle_receipt_hash=str(payload.get("oracle_receipt_hash", "")),
+            notes=str(payload.get("notes", "")),
+        )
+        store.record(trial)
+        return trial.model_dump(mode="json")
+
+    if cmd == "compile_benchmark_report":
+        store = BenchmarkStore(Path(payload["bench_db"]))
+        trials = store.load_all()
+        analyzer = BenchmarkAnalyzer(trials)
+        comparisons = [tuple(pair) for pair in payload.get("comparisons", [])]
+        md = analyzer.render_markdown_report(
+            benchmark_name=payload["benchmark_name"],
+            comparisons=comparisons,
+        )
+        out_dir = Path(payload["out_dir"]).resolve()
+        out_dir.mkdir(parents=True, exist_ok=True)
+        md_path = out_dir / "BENCHMARK_REPORT.md"
+        json_path = out_dir / "BENCHMARK_REPORT.json"
+        md_path.write_text(md, encoding="utf-8")
+        json_payload = {
+            "benchmark_name": payload["benchmark_name"],
+            "summaries": [s.model_dump(mode="json") for s in analyzer.summarize()],
+            "comparisons": [
+                analyzer.compare_paired(b, c).model_dump(mode="json")
+                for b, c in comparisons
+            ],
+            "trials": [t.model_dump(mode="json") for t in trials],
+        }
+        json_path.write_text(json.dumps(json_payload, indent=2) + "\n", encoding="utf-8")
+        return {
+            "md_path": str(md_path),
+            "json_path": str(json_path),
+            "markdown_report": md,
         }
 
     raise ValueError(f"Unknown bridge command: {cmd}")

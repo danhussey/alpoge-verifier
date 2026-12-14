@@ -62,3 +62,9 @@ uv run alpoge-verify archive <run_id> --label <archive-label>
 - `results/<run-label>/` — Final, human-readable **Handover Dossiers**, SHA-256 `MANIFEST.json`, **certified proofs**, and **independent Blank-Slate reproofs** (tracked in Git).
 - `traces/<run-label>-traces.tar.gz` — Maximum-compression archives of raw SQLite ledgers, JSONL audit logs, and intermediate non-final workspaces.
 - `runs_workflow/` (gitignored) — Ephemeral uncompressed scratch storage used during live runs.
+
+## Swarm Scaling & Step-Back Calibration Lab
+
+- **`CertifiedMemoryBank`** (`memory_bank.py`): Cross-run SQLite library enforcing a zero-poisoning admission gate (requires Oracle receipt + cleared blind snipers + Blank-Slate re-derivation) and a separate dead-end signature store, automatically retrieved into Stage 0 (`PriorArtDossier`).
+- **`StepBackBenchmark`** (`benchmark.py`): Curated 6-problem pure core Lean 4.36.0 capability-cliff ladder (`L1`–`L6`) comparing iso-attempt `naive_pass_at_k` vs. Cold vs. Warm (`CertifiedMemoryBank`) Alpöge swarms across paired repeats.
+- **Failure-Regime Telemetry** (`telemetry.py`): Classifies every failure (`exploration_starved`, `context_rotted`, `spec_drift`, `control_overcertified`, `oracle_logic_or_syntax_gap`, `critic_rejected`, `blank_slate_failed`) and computes exact two-sided McNemar p-values, paired lift, and regression checks.

@@ -27,6 +27,7 @@ from .contracts import (
     explorer_system_instructions,
 )
 from .ledger import ClaimLedger
+from .memory_bank import CertifiedMemoryBank
 from .plugins.base import DomainPlugin, ExplorationSeed
 from .runner import AgentBackend, WorkerBudget, WorkerRunRequest, WorkerRunResult
 from .saturation import SaturationMonitor, compile_handover_dossier
@@ -92,12 +93,14 @@ class EpistemicKernel:
         backend: AgentBackend,
         config: KernelConfig,
         run_id: str | None = None,
+        memory_bank: CertifiedMemoryBank | None = None,
     ) -> None:
         self.plugin = plugin
         self.backend = backend
         self.config = config
         self.run_id = run_id or f"run-{uuid.uuid4().hex[:10]}"
         self.ledger = ClaimLedger(config.ledger_root, self.run_id)
+        self.memory_bank = memory_bank
         self.run_work_dir = (config.work_root / self.run_id).resolve()
         self.run_work_dir.mkdir(parents=True, exist_ok=True)
         self._worker_sem: asyncio.Semaphore | None = (
@@ -135,6 +138,7 @@ class EpistemicKernel:
         locked_spec: str,
         controls: list[ControlObject] | None = None,
         seeds: list[ExplorationSeed] | None = None,
+        retrieval_tags: list[str] | None = None,
     ) -> HumanHandoverDossier:
         """Executes the full Alpöge pipeline and emits a HumanHandoverDossier."""
         active_controls = (
@@ -144,8 +148,21 @@ class EpistemicKernel:
             seeds if seeds is not None else self.plugin.distant_seeds(goal)
         )
 
-        # Stage 0: Grounded Literature / Library Scout
+        # Stage 0: Grounded Literature / Library Scout + Certified Memory Bank retrieval
         prior_art = await self.plugin.scout_literature(goal, self.backend, self.run_work_dir)
+        if self.memory_bank is not None:
+            mem_dossier = self.memory_bank.retrieve_prior_art(
+                goal=f"{goal}\n{locked_spec}",
+                domain=self.plugin.name,
+                tags=retrieval_tags,
+            )
+            prior_art = PriorArtDossier(
+                goal=prior_art.goal,
+                entries=prior_art.entries + mem_dossier.entries,
+                canonical_definitions=prior_art.canonical_definitions
+                + mem_dossier.canonical_definitions,
+                known_barriers=prior_art.known_barriers + mem_dossier.known_barriers,
+            )
 
         # Stage 1: Seeded Parallel Explorers on Deliberately Distant Seeds
         explorer_tasks = [
@@ -437,6 +454,23 @@ class EpistemicKernel:
             ),
         )
         self.ledger.escalate_certified_claim(card)
+        if self.memory_bank is not None:
+            snippet = "\n\n".join(
+                (current_ws / f).read_text(encoding="utf-8", errors="replace")
+                for f in current_claim.artifact_files
+                if (current_ws / f).is_file()
+            )
+            try:
+                self.memory_bank.admit_certified_card(
+                    card,
+                    domain=self.plugin.name,
+                    source_run_id=self.run_id,
+                    tags=[card.origin, card.oracle_name],
+                    reusable_snippet=snippet,
+                    require_blank_slate=self.config.require_blank_slate_repro,
+                )
+            except ValueError:
+                pass
         return card
 
     async def _run_blind_review_passes(
